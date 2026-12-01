@@ -7,6 +7,7 @@ import UserDue from "../models/UserDue";
 import Room from "../models/Room";
 import { generateReceiptNumber } from "@/app/utils/receiptNumberGenerator";
 import CacheInvalidator from "@/app/lib/cacheInvalidator";
+import { logAudit } from "@/app/lib/stayHistory";
 
 /** Escape special regex characters in a user-supplied search string */
 function escapeRegex(str: string): string {
@@ -540,6 +541,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Rent can only be recorded for a resident who is currently staying.
+    // (Deposits are still allowed: they are part of registration/approval.)
+    if (!isDepositPayment && userExists.isActive === false) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `${userExists.name} is not an active resident (checked out). Reactivate them first, then record the payment.`,
+        },
+        { status: 409 }
+      );
+    }
+
     // Validate that user doesn't already have payments for the selected months
     const selectedMonths = Array.isArray(months) ? months : [months];
 
@@ -596,6 +609,21 @@ export async function POST(request: NextRequest) {
     });
 
     await newPayment.save();
+
+    await logAudit({
+      action: "payment.create",
+      entity: "Payment",
+      entityId: newPayment._id,
+      userId,
+      actor: user,
+      after: {
+        amount: newPayment.amount,
+        months: newPayment.months,
+        isDepositPayment: newPayment.isDepositPayment,
+        receiptNumber: newPayment.receiptNumber,
+        residentActive: userExists.isActive,
+      },
+    });
 
     // Invalidate cache after payment creation
     CacheInvalidator.invalidateAllUserRelatedCache(userId);

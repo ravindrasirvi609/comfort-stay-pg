@@ -8,6 +8,7 @@ import UserArchive from "@/app/api/models/UserArchive";
 import Notification from "@/app/api/models/Notification";
 import { differenceInDays } from "date-fns";
 import { syncRoomOccupancy } from "@/app/lib/roomOccupancy";
+import { endStay, logAudit } from "@/app/lib/stayHistory";
 
 export async function POST(
   request: NextRequest,
@@ -113,6 +114,23 @@ export async function POST(
 
     // Recount occupancy from actual residents
     await syncRoomOccupancy(checkedOutRoomId);
+
+    // Close this stay in the history
+    await endStay({
+      userId: userToCheckout._id,
+      moveOutDate,
+      reason: archiveReason,
+      actor: user,
+    });
+    await logAudit({
+      action: "user.checkout",
+      entity: "User",
+      entityId: userToCheckout._id,
+      userId: userToCheckout._id,
+      actor: user,
+      before: { roomId: checkedOutRoomId, isActive: true },
+      after: { isActive: false, moveOutDate, archiveReason },
+    });
 
     return NextResponse.json({
       success: true,

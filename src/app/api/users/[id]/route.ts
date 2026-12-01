@@ -10,6 +10,13 @@ import {
 } from "@/app/lib/bedValidation";
 import { differenceInDays } from "date-fns";
 import { syncRoomsOccupancy } from "@/app/lib/roomOccupancy";
+import {
+  startStay,
+  endStay,
+  recordRoomChange,
+  updateCurrentStayMoveIn,
+  logAudit,
+} from "@/app/lib/stayHistory";
 
 // Get a single user
 export async function GET(
@@ -110,6 +117,13 @@ export async function PUT(
 
     // Rooms whose occupancy may change (recounted after the save below)
     const previousRoomId = userToUpdate.roomId;
+    const before = {
+      isActive: userToUpdate.isActive,
+      roomId: userToUpdate.roomId,
+      bedNumber: userToUpdate.bedNumber,
+      moveInDate: userToUpdate.moveInDate,
+      moveOutDate: userToUpdate.moveOutDate,
+    };
 
     // Normal users can only update certain fields
     if (!isAdmin(user)) {
@@ -235,6 +249,76 @@ export async function PUT(
 
       // Room or active state may have changed: recount both affected rooms
       await syncRoomsOccupancy([previousRoomId, savedUser.roomId]);
+
+      // Keep the stay history in step with what changed
+      const after = {
+        isActive: savedUser.isActive,
+        roomId: savedUser.roomId,
+        bedNumber: savedUser.bedNumber,
+        moveInDate: savedUser.moveInDate,
+        moveOutDate: savedUser.moveOutDate,
+      };
+      const sameId = (a: unknown, b: unknown) => String(a ?? "") === String(b ?? "");
+      const sameDate = (a: unknown, b: unknown) =>
+        (a ? new Date(a as string).getTime() : 0) ===
+        (b ? new Date(b as string).getTime() : 0);
+
+      if (isAdmin(user)) {
+        if (!before.isActive && after.isActive) {
+          await startStay({
+            userId: savedUser._id,
+            roomId: savedUser.roomId,
+            bedNumber: savedUser.bedNumber,
+            moveInDate: savedUser.moveInDate,
+            entryType: "admin-edit",
+            actor: user,
+          });
+        } else if (before.isActive && !after.isActive) {
+          await endStay({
+            userId: savedUser._id,
+            moveOutDate: savedUser.moveOutDate,
+            reason: "Marked inactive via user edit",
+            actor: user,
+          });
+        } else if (after.isActive) {
+          if (
+            savedUser.roomId &&
+            (!sameId(before.roomId, after.roomId) ||
+              !sameId(before.bedNumber, after.bedNumber))
+          ) {
+            await recordRoomChange({
+              userId: savedUser._id,
+              newRoomId: savedUser.roomId,
+              newBedNumber: savedUser.bedNumber,
+              reason: "Changed via user edit",
+            });
+          }
+          if (
+            savedUser.moveInDate &&
+            !sameDate(before.moveInDate, after.moveInDate)
+          ) {
+            await updateCurrentStayMoveIn(savedUser._id, savedUser.moveInDate);
+          }
+        }
+
+        const changed =
+          before.isActive !== after.isActive ||
+          !sameId(before.roomId, after.roomId) ||
+          !sameId(before.bedNumber, after.bedNumber) ||
+          !sameDate(before.moveInDate, after.moveInDate) ||
+          !sameDate(before.moveOutDate, after.moveOutDate);
+        if (changed) {
+          await logAudit({
+            action: "user.edit",
+            entity: "User",
+            entityId: savedUser._id,
+            userId: savedUser._id,
+            actor: user,
+            before,
+            after,
+          });
+        }
+      }
 
       return NextResponse.json({
         success: true,
@@ -366,6 +450,23 @@ export async function DELETE(
 
       // Recount occupancy from actual residents
       await syncRoomsOccupancy([vacatedRoomId]);
+
+      // Close this stay in the history
+      await endStay({
+        userId: userToDelete._id,
+        moveOutDate,
+        reason: "Other",
+        actor: user,
+      });
+      await logAudit({
+        action: "user.deactivate",
+        entity: "User",
+        entityId: userToDelete._id,
+        userId: userToDelete._id,
+        actor: user,
+        before: { roomId: vacatedRoomId, isActive: true },
+        after: { isActive: false, moveOutDate },
+      });
 
       return NextResponse.json({
         success: true,

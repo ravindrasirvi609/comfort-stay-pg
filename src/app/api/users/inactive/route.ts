@@ -9,6 +9,7 @@ import { generateReceiptNumber } from "@/app/utils/receiptNumberGenerator";
 import { format } from "date-fns";
 import UserArchive from "@/app/api/models/UserArchive";
 import { syncRoomsOccupancy } from "@/app/lib/roomOccupancy";
+import { startStay, logAudit } from "@/app/lib/stayHistory";
 import {
   validateAndFindAvailableBed,
   validateSpecificBed,
@@ -206,6 +207,18 @@ export async function PUT(request: NextRequest) {
         await userToActivate.save();
       }
 
+      // Never reactivate someone who is already active: it would overwrite
+      // their move-in date, start a second stay and double-charge a deposit.
+      if (userToActivate.isActive) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `${userToActivate.name} is already an active resident. Use the user edit screen to change their details.`,
+          },
+          { status: 409 }
+        );
+      }
+
       // Now proceed with activation logic...
 
       // Handle room assignment and validation if needed
@@ -260,6 +273,20 @@ export async function PUT(request: NextRequest) {
         userToActivate.bedNumber = bedNumberToAssign;
       }
 
+      // No room chosen: don't silently put them back in their old room from
+      // the archive unless that exact bed is still free.
+      if (!roomId && userToActivate.roomId) {
+        const stale = await validateSpecificBed(
+          String(userToActivate.roomId),
+          Number(userToActivate.bedNumber) || 0,
+          String(userToActivate._id)
+        );
+        if (!stale.isValid) {
+          userToActivate.roomId = null;
+          userToActivate.bedNumber = null;
+        }
+      }
+
       // Update user status
       userToActivate.isActive = true;
       userToActivate.isDeleted = false; // Ensure the user is not marked as deleted
@@ -280,6 +307,30 @@ export async function PUT(request: NextRequest) {
       // Recount occupancy from actual residents (idempotent, so retries
       // or double submissions cannot inflate the count)
       await syncRoomsOccupancy([userToActivate.roomId, roomId]);
+
+      // Start a NEW stay (previous stays are kept in the history)
+      await startStay({
+        userId: userToActivate._id,
+        roomId: userToActivate.roomId,
+        bedNumber: userToActivate.bedNumber,
+        moveInDate: userToActivate.moveInDate,
+        entryType: "returning",
+        actor: user,
+      });
+      await logAudit({
+        action: "user.reactivate",
+        entity: "User",
+        entityId: userToActivate._id,
+        userId: userToActivate._id,
+        actor: user,
+        after: {
+          roomId: userToActivate.roomId,
+          bedNumber: userToActivate.bedNumber,
+          moveInDate: userToActivate.moveInDate,
+          collectDeposit,
+          collectRent,
+        },
+      });
 
       // Archive records are preserved permanently — they form the stay history
       // for returning residents. Do NOT delete them on reactivation.

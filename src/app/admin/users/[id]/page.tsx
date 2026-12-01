@@ -98,12 +98,40 @@ interface UserData {
 interface StayRecord {
   _id: string;
   moveInDate: string;
-  moveOutDate?: string;
-  stayDuration?: number;
-  archiveReason?: string;
-  archiveDate?: string;
+  moveOutDate?: string | null;
+  isCurrent?: boolean;
+  durationDays?: number;
+  entryType?: string;
+  exitReason?: string;
   roomId?: { roomNumber?: string; building?: string; floor?: string } | null;
+  roomHistory?: { roomId?: { roomNumber?: string; building?: string } | null }[];
 }
+
+interface ActivityRecord {
+  _id: string;
+  action: string;
+  createdAt: string;
+  actor?: { name?: string };
+}
+
+const ENTRY_LABELS: Record<string, string> = {
+  "new-registration": "New registration",
+  returning: "Returned (reactivated)",
+  "admin-edit": "Re-added via user edit",
+  backfill: "Imported from records",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  "registration.approve": "Registration approved",
+  "user.reactivate": "Reactivated as returning resident",
+  "user.checkout": "Checked out",
+  "user.deactivate": "Deactivated",
+  "user.room-change": "Room changed",
+  "user.edit": "Active status / room / dates edited",
+  "payment.create": "Payment recorded",
+  "payment.edit": "Payment edited",
+  "payment.delete": "Payment deleted",
+};
 
 interface ErrorResponse {
   success: boolean;
@@ -144,6 +172,7 @@ export default function UserDetailPage() {
   const [isNoticeSubmitting, setIsNoticeSubmitting] = useState(false);
   const [isWithdrawProcessing, setIsWithdrawProcessing] = useState(false);
   const [stayHistory, setStayHistory] = useState<StayRecord[]>([]);
+  const [activity, setActivity] = useState<ActivityRecord[]>([]);
 
   const [dueSummary, setDueSummary] = useState<{
     currentMonthDue: number;
@@ -188,11 +217,12 @@ export default function UserDetailPage() {
         // Balance summary is non-critical — silently ignore failures
       }
 
-      // Fetch stay history (past stays for returning residents)
+      // Fetch full stay history (every move-in/move-out) and activity log
       try {
-        const stayRes = await axios.get(`/api/user-archives?userId=${id}`);
+        const stayRes = await axios.get(`/api/users/${id}/stays`);
         if (stayRes.data.success) {
-          setStayHistory(stayRes.data.archives || []);
+          setStayHistory(stayRes.data.stays || []);
+          setActivity(stayRes.data.activity || []);
         }
       } catch {
         // Stay history is non-critical — silently ignore failures
@@ -1273,7 +1303,7 @@ export default function UserDetailPage() {
         </div>
       </div>
 
-      {/* Stay History — only shown for returning residents who have past stays */}
+      {/* Stay History — every time the resident moved in and out */}
       {stayHistory.length > 0 && (
         <div className="bg-white dark:bg-gray-800 shadow-lg rounded-xl overflow-hidden mb-8">
           <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center gap-2">
@@ -1295,6 +1325,7 @@ export default function UserDetailPage() {
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Move Out</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Duration</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Room</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">How Joined</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Leave Reason</th>
                   </tr>
                 </thead>
@@ -1311,26 +1342,43 @@ export default function UserDetailPage() {
                     return (
                       <tr key={stay._id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-medium">
-                          Stay {index + 1}
+                          Stay {stayHistory.length - index}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                           {stay.moveInDate ? formatDate(stay.moveInDate) : "—"}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                          {stay.moveOutDate ? formatDate(stay.moveOutDate) : "—"}
+                          {stay.moveOutDate ? (
+                            formatDate(stay.moveOutDate)
+                          ) : stay.isCurrent ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+                              Current
+                            </span>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                          {stay.stayDuration != null
-                            ? `${stay.stayDuration} day${stay.stayDuration !== 1 ? "s" : ""}`
+                          {stay.durationDays != null
+                            ? `${stay.durationDays} day${stay.durationDays !== 1 ? "s" : ""}`
                             : "—"}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                           {roomLabel}
+                          {(stay.roomHistory?.length ?? 0) > 1 && (
+                            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
+                              ({(stay.roomHistory?.length ?? 1) - 1} room change
+                              {(stay.roomHistory?.length ?? 1) - 1 !== 1 ? "s" : ""})
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+                          {stay.entryType ? ENTRY_LABELS[stay.entryType] || stay.entryType : "—"}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          {stay.archiveReason ? (
+                          {stay.exitReason ? (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-                              {stay.archiveReason}
+                              {stay.exitReason}
                             </span>
                           ) : (
                             <span className="text-sm text-gray-400">—</span>
@@ -1342,6 +1390,33 @@ export default function UserDetailPage() {
                 </tbody>
               </table>
             </div>
+            {activity.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                  Recent activity
+                </h3>
+                <ul className="divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                  {activity.slice(0, 15).map((a) => (
+                    <li key={a._id} className="py-2 flex justify-between gap-4">
+                      <span className="text-gray-900 dark:text-white">
+                        {ACTION_LABELS[a.action] || a.action}
+                        {a.actor?.name && (
+                          <span className="text-gray-500 dark:text-gray-400">
+                            {" "}by {a.actor.name}
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                        {new Date(a.createdAt).toLocaleString("en-IN", {
+                          day: "2-digit", month: "short", year: "numeric",
+                          hour: "2-digit", minute: "2-digit",
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}

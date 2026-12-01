@@ -6,6 +6,7 @@ import { sendEmail } from "@/app/lib/email";
 import { validateAndFindAvailableBed } from "@/app/lib/bedValidation";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { startStay, logAudit } from "@/app/lib/stayHistory";
 import {
   syncRoomOccupancy,
   countActiveResidents,
@@ -177,6 +178,24 @@ export async function POST(
 
       // Recount room occupancy from actual residents
       await syncRoomOccupancy(room._id);
+
+      // Record the start of this resident's stay
+      await startStay({
+        userId: pendingRegistration._id,
+        roomId: room._id,
+        bedNumber: selectedBedNumber,
+        moveInDate: checkInDate,
+        entryType: "new-registration",
+        actor: user,
+      });
+      await logAudit({
+        action: "registration.approve",
+        entity: "User",
+        entityId: pendingRegistration._id,
+        userId: pendingRegistration._id,
+        actor: user,
+        after: { roomId: room._id, bedNumber: selectedBedNumber, moveInDate: checkInDate },
+      });
 
       // If payment details are provided, create a payment record
       if (paymentDetails && paymentDetails.amount) {

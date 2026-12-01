@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/app/lib/db";
 import { isAuthenticated, isAdmin } from "@/app/lib/auth";
 import Payment from "@/app/api/models/Payment";
+import { logAudit } from "@/app/lib/stayHistory";
 
 // Get a single payment
 export async function GET(
@@ -137,6 +138,15 @@ export async function PUT(
       }
     }
 
+    const snapshot = (p: typeof paymentToUpdate) => ({
+      amount: p.amount,
+      months: p.months,
+      paymentDate: p.paymentDate,
+      paymentMethod: p.paymentMethod,
+      isDepositPayment: p.isDepositPayment,
+    });
+    const beforeUpdate = snapshot(paymentToUpdate);
+
     // Update fields if provided
     if (amount !== undefined) paymentToUpdate.amount = amount;
     if (months !== undefined) paymentToUpdate.months = months;
@@ -151,6 +161,16 @@ export async function PUT(
 
     // Save the updated payment
     await paymentToUpdate.save();
+
+    await logAudit({
+      action: "payment.edit",
+      entity: "Payment",
+      entityId: paymentToUpdate._id,
+      userId: paymentToUpdate.userId,
+      actor: user,
+      before: beforeUpdate,
+      after: snapshot(paymentToUpdate),
+    });
 
     return NextResponse.json({
       success: true,
@@ -208,6 +228,19 @@ export async function DELETE(
     // Soft delete the payment
     paymentToDelete.isActive = false;
     await paymentToDelete.save();
+
+    await logAudit({
+      action: "payment.delete",
+      entity: "Payment",
+      entityId: paymentToDelete._id,
+      userId: paymentToDelete.userId,
+      actor: user,
+      before: {
+        amount: paymentToDelete.amount,
+        months: paymentToDelete.months,
+        paymentDate: paymentToDelete.paymentDate,
+      },
+    });
 
     return NextResponse.json({
       success: true,

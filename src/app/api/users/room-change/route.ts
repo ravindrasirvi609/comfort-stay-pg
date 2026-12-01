@@ -8,6 +8,7 @@ import {
   syncRoomsOccupancy,
   countActiveResidents,
 } from "@/app/lib/roomOccupancy";
+import { recordRoomChange, logAudit } from "@/app/lib/stayHistory";
 
 // Handle room change request (admin only)
 export async function POST(request: NextRequest) {
@@ -130,6 +131,15 @@ export async function POST(request: NextRequest) {
       // Recount occupancy of both rooms from the actual residents
       await syncRoomsOccupancy([oldRoomId, newRoom._id], session);
 
+      // Note the move inside this resident's current stay
+      await recordRoomChange({
+        userId: userToUpdate._id,
+        newRoomId: newRoom._id,
+        newBedNumber: newBedNumber,
+        reason: "Room change",
+        session,
+      });
+
       // Create a record of the room change
       const roomChangeRecord = new RoomChangeRequest({
         userId: userToUpdate._id,
@@ -176,6 +186,16 @@ export async function POST(request: NextRequest) {
       // Commit the transaction
       await session.commitTransaction();
       session.endSession();
+
+      await logAudit({
+        action: "user.room-change",
+        entity: "User",
+        entityId: userToUpdate._id,
+        userId: userToUpdate._id,
+        actor: user,
+        before: { roomId: oldRoomId, bedNumber: oldBedNumber },
+        after: { roomId: newRoom._id, bedNumber: newBedNumber },
+      });
 
       return NextResponse.json({
         success: true,

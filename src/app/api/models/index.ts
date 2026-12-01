@@ -8,6 +8,8 @@ import ContactInquiry from "./ContactInquiry";
 import VisitRequest from "./VisitRequest";
 import Subscriber from "./Subscriber";
 import DueSettlement from "./DueSettlement";
+import Stay from "./Stay";
+import AuditLog from "./AuditLog";
 
 export {
   User,
@@ -20,6 +22,8 @@ export {
   VisitRequest,
   Subscriber,
   DueSettlement,
+  Stay,
+  AuditLog,
 };
 
 // Export a function to ensure all models are registered
@@ -35,5 +39,7 @@ export function ensureAllModels() {
     VisitRequest,
     Subscriber,
     DueSettlement,
+    Stay,
+    AuditLog,
   };
 }
