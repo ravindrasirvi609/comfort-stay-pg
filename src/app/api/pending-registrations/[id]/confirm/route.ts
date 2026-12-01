@@ -6,7 +6,10 @@ import { sendEmail } from "@/app/lib/email";
 import { validateAndFindAvailableBed } from "@/app/lib/bedValidation";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
-import { syncRoomOccupancy } from "@/app/lib/roomOccupancy";
+import {
+  syncRoomOccupancy,
+  countActiveResidents,
+} from "@/app/lib/roomOccupancy";
 import { generateReceiptNumber } from "@/app/utils/receiptNumberGenerator";
 
 export async function POST(
@@ -63,7 +66,8 @@ export async function POST(
     }
 
     // Check if room has available space
-    if (room.currentOccupancy >= room.capacity) {
+    // (counted from actual residents, not the stored counter)
+    if ((await countActiveResidents(room._id)) >= room.capacity) {
       return NextResponse.json(
         { success: false, message: "Room is already fully occupied" },
         { status: 400 }

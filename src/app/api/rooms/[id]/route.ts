@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/app/lib/db";
 import { isAuthenticated, isAdmin } from "@/app/lib/auth";
 import Room from "@/app/api/models/Room";
-import { syncRoomOccupancy, withLiveOccupancy, ACTIVE_RESIDENT_FILTER } from "@/app/lib/roomOccupancy";
+import {
+  syncRoomOccupancy,
+  withLiveOccupancy,
+  countActiveResidents,
+  ACTIVE_RESIDENT_FILTER,
+} from "@/app/lib/roomOccupancy";
 
 // Define a minimal type for the resident
 interface Resident {
@@ -186,7 +191,8 @@ export async function PUT(
     if (price) roomToUpdate.price = price;
     if (capacity !== undefined) {
       // Check if the new capacity is less than current occupancy
-      if (capacity < roomToUpdate.currentOccupancy) {
+      const residents = await countActiveResidents(roomToUpdate._id);
+      if (capacity < residents) {
         return NextResponse.json(
           {
             success: false,

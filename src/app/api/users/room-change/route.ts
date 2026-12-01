@@ -4,7 +4,10 @@ import { isAuthenticated, isAdmin } from "@/app/lib/auth";
 import { User, Room, RoomChangeRequest, Notification } from "@/app/api/models";
 import { validateAndFindAvailableBed } from "@/app/lib/bedValidation";
 import mongoose from "mongoose";
-import { syncRoomsOccupancy } from "@/app/lib/roomOccupancy";
+import {
+  syncRoomsOccupancy,
+  countActiveResidents,
+} from "@/app/lib/roomOccupancy";
 
 // Handle room change request (admin only)
 export async function POST(request: NextRequest) {
@@ -71,7 +74,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if new room has space
-    if (newRoom.currentOccupancy >= newRoom.capacity) {
+    // (counted from actual residents, not the stored counter)
+    const newRoomResidents = await countActiveResidents(
+      newRoom._id,
+      userId
+    );
+    if (newRoomResidents >= newRoom.capacity) {
       return NextResponse.json(
         {
           success: false,
@@ -184,6 +192,19 @@ export async function POST(request: NextRequest) {
       session.endSession();
 
       console.error("Room change transaction error:", error);
+
+      // Unique-index violation: someone else just took this bed
+      if ((error as { code?: number })?.code === 11000) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "That bed was just taken by another resident. Please pick the room again.",
+          },
+          { status: 409 }
+        );
+      }
+
       return NextResponse.json(
         { success: false, message: "Failed to change room" },
         { status: 500 }

@@ -11,7 +11,8 @@
     "create-manager": "npx tsx src/scripts/createManager.ts",
     "create-manager-debug": "npx tsx src/scripts/createManagerDebug.ts",
     "register-admin": "npx tsx src/scripts/registerAdmin.ts",
-    "update-room-pricing": "npx tsx src/scripts/updateRoomPricing.ts"
+    "update-room-pricing": "npx tsx src/scripts/updateRoomPricing.ts",
+    "reconcile-rooms": "npx tsx src/scripts/reconcileRoomOccupancy.ts"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.17",

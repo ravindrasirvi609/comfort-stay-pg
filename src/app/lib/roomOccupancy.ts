@@ -13,6 +13,24 @@ function toId(ref: RoomRef): string | null {
 }
 
 /**
+ * Number of active residents currently in a room, read straight from the
+ * users. Use this (not `room.currentOccupancy`) for "is there space?" checks.
+ */
+export async function countActiveResidents(
+  roomRef: RoomRef,
+  excludeUserId?: string
+): Promise<number> {
+  const roomId = toId(roomRef);
+  if (!roomId) return 0;
+  return User.countDocuments({
+    roomId,
+    isActive: true,
+    isDeleted: { $ne: true },
+    ...(excludeUserId ? { _id: { $ne: excludeUserId } } : {}),
+  });
+}
+
+/**
  * Recalculates a room's occupancy from the users actually assigned to it and
  * saves it (plus status) on the room. The user records are the single source
  * of truth, so this can never drift, is idempotent, and is safe to call after

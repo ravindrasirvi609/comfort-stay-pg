@@ -187,6 +187,21 @@ UserSchema.virtual("complaints", {
 });
 
 // Create model
+// A bed can hold at most one active resident. Enforced by the database so two
+// simultaneous assignments can't both succeed (app-level checks alone race).
+UserSchema.index(
+  { roomId: 1, bedNumber: 1 },
+  {
+    unique: true,
+    name: "unique_active_bed_per_room",
+    partialFilterExpression: {
+      isActive: true,
+      roomId: { $type: "objectId" },
+      bedNumber: { $type: "number" },
+    },
+  }
+);
+
 const User = mongoose.models.User || mongoose.model<IUser>("User", UserSchema);
 
 export default User;
