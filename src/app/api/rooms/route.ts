@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/app/lib/db";
 import { isAuthenticated, isAdmin } from "@/app/lib/auth";
 import Room from "@/app/api/models/Room";
+import { withLiveOccupancy } from "@/app/lib/roomOccupancy";
 
 // Get all rooms
 export async function GET(request: NextRequest) {
@@ -34,7 +35,12 @@ export async function GET(request: NextRequest) {
     }
 
     // Execute the query
-    const rooms = await query.sort({ floor: 1, roomNumber: 1 });
+    const roomDocs = await query.sort({ floor: 1, roomNumber: 1 });
+
+    // Occupancy is derived from actual residents, not the stored counter
+    const rooms = await withLiveOccupancy(
+      roomDocs.map((r) => r.toObject({ virtuals: true }))
+    );
 
     return NextResponse.json({
       success: true,

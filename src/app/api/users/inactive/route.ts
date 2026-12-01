@@ -8,6 +8,7 @@ import { NextRequest } from "next/server";
 import { generateReceiptNumber } from "@/app/utils/receiptNumberGenerator";
 import { format } from "date-fns";
 import UserArchive from "@/app/api/models/UserArchive";
+import { syncRoomsOccupancy } from "@/app/lib/roomOccupancy";
 import {
   validateAndFindAvailableBed,
   validateSpecificBed,
@@ -257,10 +258,6 @@ export async function PUT(request: NextRequest) {
         // Assign the room and bed
         userToActivate.roomId = roomId;
         userToActivate.bedNumber = bedNumberToAssign;
-
-        // Update room occupancy
-        room.currentOccupancy += 1;
-        await room.save();
       }
 
       // Update user status
@@ -279,6 +276,10 @@ export async function PUT(request: NextRequest) {
 
       // Save user changes
       await userToActivate.save();
+
+      // Recount occupancy from actual residents (idempotent, so retries
+      // or double submissions cannot inflate the count)
+      await syncRoomsOccupancy([userToActivate.roomId, roomId]);
 
       // Archive records are preserved permanently — they form the stay history
       // for returning residents. Do NOT delete them on reactivation.

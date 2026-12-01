@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToDatabase } from "@/app/lib/db";
 import { isAuthenticated, isAdmin } from "@/app/lib/auth";
 import Room from "@/app/api/models/Room";
+import { syncRoomOccupancy, withLiveOccupancy, ACTIVE_RESIDENT_FILTER } from "@/app/lib/roomOccupancy";
 
 // Define a minimal type for the resident
 interface Resident {
@@ -39,7 +40,7 @@ export async function GET(
     // Find room by ID and populate residents virtual
     const room = await Room.findById(params.id).populate({
       path: "residents",
-      match: { isActive: true },
+      match: ACTIVE_RESIDENT_FILTER,
       select:
         "name email pgId phone _id moveInDate bedNumber isOnNoticePeriod lastStayingDate profileImage",
     });
@@ -64,10 +65,14 @@ export async function GET(
       });
     }
 
+    const [liveRoom] = await withLiveOccupancy([
+      room.toObject({ virtuals: true }),
+    ]);
+
     return NextResponse.json({
       success: true,
       room: {
-        ...room.toObject(),
+        ...liveRoom,
         beds,
       },
     });
@@ -116,7 +121,6 @@ export async function PUT(
       type,
       price,
       capacity,
-      currentOccupancy,
       amenities,
       status,
     } = await request.json();
@@ -193,19 +197,8 @@ export async function PUT(
       }
       roomToUpdate.capacity = capacity;
     }
-    if (currentOccupancy !== undefined) {
-      // Ensure occupancy doesn't exceed capacity
-      if (currentOccupancy > roomToUpdate.capacity) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Occupancy cannot exceed room capacity",
-          },
-          { status: 400 }
-        );
-      }
-      roomToUpdate.currentOccupancy = currentOccupancy;
-    }
+    // currentOccupancy is derived from active residents and is recalculated
+    // after the save below; a manually supplied value is ignored.
     if (amenities) roomToUpdate.amenities = amenities;
     if (status) roomToUpdate.status = status;
 
@@ -214,6 +207,7 @@ export async function PUT(
 
     // Save the updated room
     await roomToUpdate.save();
+    await syncRoomOccupancy(roomToUpdate._id);
 
     return NextResponse.json({
       success: true,

@@ -7,6 +7,7 @@ import Room from "@/app/api/models/Room";
 import UserArchive from "@/app/api/models/UserArchive";
 import Notification from "@/app/api/models/Notification";
 import { differenceInDays } from "date-fns";
+import { syncRoomOccupancy } from "@/app/lib/roomOccupancy";
 
 export async function POST(
   request: NextRequest,
@@ -62,22 +63,8 @@ export async function POST(
       );
     }
 
-    // Begin transaction by getting the user's room
-    const userRoom = userToCheckout.roomId
-      ? await Room.findById(userToCheckout.roomId)
-      : null;
-
-    // Update the room's occupancy if applicable
-    if (userRoom) {
-      userRoom.currentOccupancy = Math.max(0, userRoom.currentOccupancy - 1);
-
-      // Update room status if it's now empty
-      if (userRoom.currentOccupancy === 0) {
-        userRoom.status = "available";
-      }
-
-      await userRoom.save();
-    }
+    // Remember the room so its occupancy can be recounted after checkout
+    const checkedOutRoomId = userToCheckout.roomId;
 
     // Calculate the stay duration
     const moveInDate = userToCheckout.moveInDate || userToCheckout.createdAt;
@@ -123,6 +110,9 @@ export async function POST(
     userToCheckout.roomId = null;
     userToCheckout.bedNumber = null;
     await userToCheckout.save();
+
+    // Recount occupancy from actual residents
+    await syncRoomOccupancy(checkedOutRoomId);
 
     return NextResponse.json({
       success: true,

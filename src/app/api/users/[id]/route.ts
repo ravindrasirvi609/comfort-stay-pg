@@ -9,6 +9,7 @@ import {
   validateAndFindAvailableBed,
 } from "@/app/lib/bedValidation";
 import { differenceInDays } from "date-fns";
+import { syncRoomsOccupancy } from "@/app/lib/roomOccupancy";
 
 // Get a single user
 export async function GET(
@@ -106,6 +107,9 @@ export async function PUT(
         { status: 404 }
       );
     }
+
+    // Rooms whose occupancy may change (recounted after the save below)
+    const previousRoomId = userToUpdate.roomId;
 
     // Normal users can only update certain fields
     if (!isAdmin(user)) {
@@ -229,6 +233,9 @@ export async function PUT(
       const savedUser = await userToUpdate.save();
       console.log("User updated successfully:", savedUser._id);
 
+      // Room or active state may have changed: recount both affected rooms
+      await syncRoomsOccupancy([previousRoomId, savedUser.roomId]);
+
       return NextResponse.json({
         success: true,
         message: "User updated successfully",
@@ -308,20 +315,8 @@ export async function DELETE(
     }
 
     try {
-      // If user has a room assigned, update the room occupancy
-      if (userToDelete.roomId) {
-        const roomId =
-          typeof userToDelete.roomId === "object"
-            ? userToDelete.roomId._id
-            : userToDelete.roomId;
-
-        const room = await Room.findById(roomId);
-        if (room) {
-          // Decrement room occupancy and let schema hook adjust status
-          room.currentOccupancy = Math.max(0, room.currentOccupancy - 1);
-          await room.save();
-        }
-      }
+      // Remember the room so its occupancy can be recounted afterwards
+      const vacatedRoomId = userToDelete.roomId;
 
       // Calculate the stay duration
       const moveInDate = userToDelete.moveInDate || userToDelete.createdAt;
@@ -368,6 +363,9 @@ export async function DELETE(
       userToDelete.roomId = null;
       userToDelete.bedNumber = null;
       await userToDelete.save();
+
+      // Recount occupancy from actual residents
+      await syncRoomsOccupancy([vacatedRoomId]);
 
       return NextResponse.json({
         success: true,

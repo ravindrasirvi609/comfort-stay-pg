@@ -6,6 +6,7 @@ import { sendEmail } from "@/app/lib/email";
 import { validateAndFindAvailableBed } from "@/app/lib/bedValidation";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
+import { syncRoomOccupancy } from "@/app/lib/roomOccupancy";
 import { generateReceiptNumber } from "@/app/utils/receiptNumberGenerator";
 
 export async function POST(
@@ -170,9 +171,8 @@ export async function POST(
 
       await pendingRegistration.save();
 
-      // Increment room occupancy
-      room.currentOccupancy += 1;
-      await room.save();
+      // Recount room occupancy from actual residents
+      await syncRoomOccupancy(room._id);
 
       // If payment details are provided, create a payment record
       if (paymentDetails && paymentDetails.amount) {

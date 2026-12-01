@@ -4,6 +4,7 @@ import { isAuthenticated, isAdmin } from "@/app/lib/auth";
 import { User, Room, RoomChangeRequest, Notification } from "@/app/api/models";
 import { validateAndFindAvailableBed } from "@/app/lib/bedValidation";
 import mongoose from "mongoose";
+import { syncRoomsOccupancy } from "@/app/lib/roomOccupancy";
 
 // Handle room change request (admin only)
 export async function POST(request: NextRequest) {
@@ -109,14 +110,6 @@ export async function POST(request: NextRequest) {
     session.startTransaction();
 
     try {
-      // Update current room occupancy
-      currentRoom.currentOccupancy -= 1;
-      await currentRoom.save({ session });
-
-      // Update new room occupancy
-      newRoom.currentOccupancy += 1;
-      await newRoom.save({ session });
-
       // Store the old room details for record-keeping
       const oldRoomId = userToUpdate.roomId;
       const oldBedNumber = userToUpdate.bedNumber || 0;
@@ -125,6 +118,9 @@ export async function POST(request: NextRequest) {
       userToUpdate.roomId = newRoom._id;
       userToUpdate.bedNumber = newBedNumber;
       await userToUpdate.save({ session });
+
+      // Recount occupancy of both rooms from the actual residents
+      await syncRoomsOccupancy([oldRoomId, newRoom._id], session);
 
       // Create a record of the room change
       const roomChangeRecord = new RoomChangeRequest({
