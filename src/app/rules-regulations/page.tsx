@@ -23,6 +23,34 @@ export default function RulesAndRegulations() {
   // Rules categories with their specific rules
   const ruleCategories = [
     {
+      id: "strict-warnings",
+      title: "Strict Warnings",
+      isWarning: true,
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-6 w-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+          />
+        </svg>
+      ),
+      rules: [
+        "No Food Outside the PG: Taking PG food out of the premises is strictly prohibited. Lunch and dinner tiffins are not allowed. All lunch and dinner must be eaten in the PG mess.",
+        "No Food in Rooms: Carrying PG food to your room is strictly prohibited. Violations will be fined. All areas are monitored by CCTV.",
+        "Rent Due by the 5th: Monthly rent must be paid by the 5th of every month. If rent is not paid by the 5th, a fine of Rs. 100 will be charged for each day of delay.",
+        "No Loitering Outside: Do not stand in the lane outside the PG for a long time without a valid reason.",
+        "No Male Visitors Without Permission: Male visitors are not allowed in the PG without prior permission from management.",
+      ],
+    },
+    {
       id: "general",
       title: "General Rules",
       icon: (
@@ -153,7 +181,7 @@ export default function RulesAndRegulations() {
       rules: [
         "Monthly rent must be paid by the 5th of each month.",
         "Security deposit is equal to one month's rent and is refundable after deducting for damages, if any.",
-        "Late payments will incur a penalty of 5% per week.",
+        "Late payments will incur a fine of Rs. 100 per day after the 5th of the month.",
         "Payment can be made through cash at the reception.",
         "Receipts will be provided for all payments.",
 
@@ -226,10 +254,18 @@ export default function RulesAndRegulations() {
               <details className="group">
                 <summary className="flex items-center justify-between p-6 text-lg font-semibold cursor-pointer">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-full text-purple-600 dark:text-purple-400">
+                    <div
+                      className={
+                        category.isWarning
+                          ? "p-2 bg-red-100 dark:bg-red-900/30 rounded-full text-red-600 dark:text-red-400"
+                          : "p-2 bg-purple-100 dark:bg-purple-900/30 rounded-full text-purple-600 dark:text-purple-400"
+                      }
+                    >
                       {category.icon}
                     </div>
-                    <span>{category.title}</span>
+                    <span className={category.isWarning ? "text-red-600 dark:text-red-400" : undefined}>
+                      {category.title}
+                    </span>
                   </div>
                   <span className="transition group-open:rotate-180">
                     <svg
