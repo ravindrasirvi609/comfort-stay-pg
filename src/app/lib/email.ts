@@ -17,7 +17,7 @@ const STRICT_RULES_BLOCK = `
                             <li style="margin-bottom: 8px;"><strong>No food in rooms:</strong> Carrying PG food to your room is strictly prohibited. Violations will be fined. All areas are monitored by CCTV.</li>
                             <li style="margin-bottom: 8px;"><strong>Rent due by the 5th:</strong> Monthly rent must be paid by the 5th of every month. A fine of &#8377;100 is charged for each day of delay.</li>
                             <li style="margin-bottom: 8px;"><strong>No loitering outside:</strong> Do not stand in the lane outside the PG for a long time without a valid reason.</li>
-                            <li style="margin-bottom: 8px;"><strong>Bed booking:</strong> Once a bed is booked, the full monthly rent is payable whether or not you stay at the PG. No deduction or refund is given for days you do not stay.</li>
+                            <li style="margin-bottom: 8px;"><strong>Bed booking:</strong> Rent starts from the date your bed is booked and continues until you vacate. If you do not stay or do not eat meals during this period, no deduction or refund will be given.</li>
                             <li style="margin-bottom: 0;"><strong>No male visitors without permission:</strong> Male visitors are not allowed in the PG without prior permission from management.</li>
                           </ul>
                         </td>
