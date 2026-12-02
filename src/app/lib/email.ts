@@ -6,6 +6,23 @@ import mongoose from "mongoose";
 // Create a Resend instance
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+// Highlighted block of strictly enforced rules, shared by resident emails
+const STRICT_RULES_BLOCK = `
+                    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fff8e1; border: 2px solid #f59e0b; border-radius: 8px; margin: 0 0 20px;">
+                      <tr>
+                        <td style="padding: 20px;">
+                          <h4 style="color: #b45309; font-size: 16px; margin: 0 0 12px;">&#9888; Please Read: Strictly Enforced Rules</h4>
+                          <ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
+                            <li style="margin-bottom: 8px;"><strong>No food outside the PG:</strong> PG food must not be taken out of the premises. Lunch and dinner tiffins are not allowed. All lunch and dinner must be eaten in the PG mess.</li>
+                            <li style="margin-bottom: 8px;"><strong>No food in rooms:</strong> Carrying PG food to your room is strictly prohibited. Violations will be fined. All areas are monitored by CCTV.</li>
+                            <li style="margin-bottom: 8px;"><strong>Rent due by the 5th:</strong> Monthly rent must be paid by the 5th of every month. A fine of &#8377;100 is charged for each day of delay.</li>
+                            <li style="margin-bottom: 8px;"><strong>No loitering outside:</strong> Do not stand in the lane outside the PG for a long time without a valid reason.</li>
+                            <li style="margin-bottom: 0;"><strong>No male visitors without permission:</strong> Male visitors are not allowed in the PG without prior permission from management.</li>
+                          </ul>
+                        </td>
+                      </tr>
+                    </table>`;
+
 interface EmailData {
   to: string;
   subject: string;
@@ -188,6 +205,7 @@ export async function sendRegistrationConfirmationEmail(
                 <tr>
                   <td>
                     <h3 style="color: #d53f8c; font-size: 18px; margin: 0 0 15px;">Important Rules & Regulations:</h3>
+                    ${STRICT_RULES_BLOCK}
                     
                     <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8f9fa; border-radius: 8px; margin: 0 0 20px;">
                       <tr>
@@ -236,7 +254,7 @@ export async function sendRegistrationConfirmationEmail(
                           <h4 style="color: #d53f8c; font-size: 16px; margin: 0 0 10px;">Payment Rules:</h4>
                           <ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
                             <li style="margin-bottom: 8px;">Monthly rent due by the 5th of each month</li>
-                            <li style="margin-bottom: 8px;">5% late payment penalty per week</li>
+                            <li style="margin-bottom: 8px;">Late payment fine of &#8377;100 per day after the 5th of the month</li>
                             <li style="margin-bottom: 8px;">Minimum 15 days notice period required for vacating</li>
                             <li style="margin-bottom: 8px;">₹1500 refund from booking amount if notice period is more than 15 days</li>
                             <li style="margin-bottom: 8px;">No refund will be provided if notice period is less than 15 days</li>
@@ -398,6 +416,7 @@ export async function sendWelcomeEmail(
                 <tr>
                   <td>
                     <h3 style="color: #d53f8c; font-size: 18px; margin: 0 0 15px;">Important Rules & Regulations:</h3>
+                    ${STRICT_RULES_BLOCK}
                     
                     <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8f9fa; border-radius: 8px; margin: 0 0 20px;">
                       <tr>
@@ -434,7 +453,7 @@ export async function sendWelcomeEmail(
                           <h4 style="color: #d53f8c; font-size: 16px; margin: 0 0 10px;">Payment Rules:</h4>
                           <ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
                             <li style="margin-bottom: 8px;">Monthly rent due by the 5th of each month</li>
-                            <li style="margin-bottom: 8px;">5% late payment penalty per week</li>
+                            <li style="margin-bottom: 8px;">Late payment fine of &#8377;100 per day after the 5th of the month</li>
                             <li style="margin-bottom: 8px;">15-day notice period for vacating</li>
                             <li style="margin-bottom: 0;">Early Departure Payment Policy: When a resident decides to leave the PG, they must pay the entire month's rent for that month, regardless of the departure date. Alternatively, they can choose to stay on a day-to-day basis with daily charges until the end of the month.</li>
                           </ul>
