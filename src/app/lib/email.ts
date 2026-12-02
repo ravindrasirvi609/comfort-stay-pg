@@ -230,6 +230,7 @@ export async function sendRegistrationConfirmationEmail(
                           <ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
                             <li style="margin-bottom: 8px;">All meals must be consumed in the designated dining area only</li>
                             <li style="margin-bottom: 8px;">Carrying food to rooms is strictly prohibited</li>
+                            <li style="margin-bottom: 8px;">PG food must not be taken outside the premises. Lunch and dinner tiffins are not allowed</li>
                           </ul>
                         </td>
                       </tr>
@@ -426,6 +427,7 @@ export async function sendWelcomeEmail(
                           <ul style="margin: 0; padding-left: 20px; color: #4a4a4a;">
                             <li style="margin-bottom: 8px;">No outside visitors without prior approval</li>
                             <li style="margin-bottom: 8px;">Meals only in the dining area</li>
+                            <li style="margin-bottom: 8px;">No PG food outside the premises; lunch and dinner tiffins are not allowed</li>
                             <li style="margin-bottom: 8px;">Maintain cleanliness in rooms and common areas</li>
                             <li style="margin-bottom: 8px;">Noise control and peaceful environment</li>
                             <li style="margin-bottom: 0;">No gathering near the main gate</li>
