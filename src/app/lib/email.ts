@@ -515,7 +515,7 @@ export async function sendWelcomeEmail(
               <p style="font-size: 16px; line-height: 1.5; margin: 25px 0 10px;">We're delighted to have you as part of our community! If you have any questions, please don't hesitate to reach out to us.</p>
               
               <p style="font-size: 16px; line-height: 1.5; margin: 0;">Warm Regards,<br>
-              <strong>The Comfort Stay PG Team</strong></p>
+              <strong>Comfort Stay PG</strong></p>
             </td>
           </tr>
           
@@ -629,7 +629,7 @@ export async function sendResetCredentialsEmail(
               <p style="font-size: 16px; line-height: 1.5; margin: 0 0 10px;">If you need any assistance, don't hesitate to reach out to our support team.</p>
               
               <p style="font-size: 16px; line-height: 1.5; margin: 0;">Warm Regards,<br>
-              <strong>The Comfort Stay PG Team</strong></p>
+              <strong>Comfort Stay PG</strong></p>
             </td>
           </tr>
           
@@ -741,7 +741,7 @@ export async function sendRejectionEmail(
               </table>
               
               <p style="font-size: 16px; line-height: 1.5; margin: 0;">Warm Regards,<br>
-              <strong>The Comfort Stay PG Team</strong></p>
+              <strong>Comfort Stay PG</strong></p>
             </td>
           </tr>
           
@@ -839,7 +839,7 @@ export async function sendContactInquiryConfirmationEmail(
                 </tr>
               </table>
               <p style="font-size: 16px; line-height: 1.5; margin: 0 0 10px;">We appreciate your interest in Comfort Stay PG. If you have any further questions, feel free to reply to this email or contact us via WhatsApp.</p>
-              <p style="font-size: 16px; line-height: 1.5; margin: 0;">Warm Regards,<br><strong>The Comfort Stay PG Team</strong></p>
+              <p style="font-size: 16px; line-height: 1.5; margin: 0;">Warm Regards,<br><strong>Comfort Stay PG</strong></p>
             </td>
           </tr>
           <!-- Footer -->
