@@ -1,38 +1,55 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
+// Routes whose pages manage their own scroll containers.
+const DISABLED_PREFIXES = ["/admin", "/manager", "/dashboard"];
+
 /**
- * Boots Lenis smooth-scroll on mount.
- * Respects prefers-reduced-motion and disables itself on route paths
- * where a scroll container would fight with the page shell (admin/dashboard).
+ * True when the node is (or sits inside) an element that scrolls on its own
+ * vertically. Lenis must leave those alone, otherwise it swallows the wheel
+ * and nested lists, sidebars and dropdowns stop scrolling.
+ */
+function isInsideScrollableArea(node: HTMLElement): boolean {
+  let el: HTMLElement | null = node;
+  while (el && el !== document.body && el !== document.documentElement) {
+    const overflowY = window.getComputedStyle(el).overflowY;
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      el.scrollHeight > el.clientHeight
+    ) {
+      return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
+/**
+ * Boots Lenis smooth-scroll for public pages.
+ * Re-evaluated on every route change: this component lives in the root
+ * layout, so it stays mounted when moving between public and admin pages.
  */
 export default function SmoothScroll() {
+  const pathname = usePathname();
+
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     // Respect reduced-motion preference
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (reduce) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    // Skip smooth-scroll inside admin/dashboard shells (they scroll internally)
-    const path = window.location.pathname;
-    if (
-      path.startsWith("/admin") ||
-      path.startsWith("/manager") ||
-      path.startsWith("/dashboard")
-    ) {
-      return;
-    }
+    // Admin/manager/dashboard shells scroll internally; never smooth them
+    if (DISABLED_PREFIXES.some((p) => pathname.startsWith(p))) return;
 
     const lenis = new Lenis({
       duration: 1.15,
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       wheelMultiplier: 1,
       touchMultiplier: 1.2,
+      prevent: isInsideScrollableArea,
     });
 
     let rafId: number;
@@ -46,7 +63,7 @@ export default function SmoothScroll() {
       cancelAnimationFrame(rafId);
       lenis.destroy();
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }
